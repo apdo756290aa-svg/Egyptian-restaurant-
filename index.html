@@ -380,31 +380,47 @@
     </div>
   </nav>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
   <script>
-    const SUPABASE_URL = "https://nktadskksxbvgvxxtyoe.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_GOohTFjLF2Cjm70fLTrayA_vUlhd06f";
-    
-    const defaultMenu = [
-      { name: "طاجن لحم بالبطاطس", category: "طواجن ورئيسي", price: 120, img: "https://picsum.photos/seed/meat1/300/200", available: true },
-      { name: "طاجن مكرونة بالبشاميل", category: "طواجن ورئيسي", price: 90, img: "https://picsum.photos/seed/pasta2/300/200", available: true },
-      { name: "طاجن تورلي باللحمة", category: "طواجن ورئيسي", price: 110, img: "https://picsum.photos/seed/stew3/300/200", available: true },
-      { name: "طاجن باميه باللحمة الضاني", category: "طواجن ورئيسي", price: 135, img: "https://picsum.photos/seed/okra4/300/200", available: true },
-      { name: "حواشي مصري بلدي", category: "طواجن ورئيسي", price: 65, img: "https://picsum.photos/seed/hawawshi5/300/200", available: true },
-      { name: "كشري مصري ملك الخدمات", category: "طواجن ورئيسي", price: 55, img: "https://picsum.photos/seed/koshary6/300/200", available: true }
+    /* ============================================================
+       نسخة تجريبية (Demo): تعمل بدون أي قاعدة بيانات
+       كل البيانات (إعدادات المطعم + المنيو) مكتوبة هنا داخل الكود نفسه
+       ============================================================ */
+
+    // إعدادات المطعم
+    const STORE_SETTINGS = {
+      store_name: "المطعم المصري",
+      whatsapp_phone: "201148041323",
+      is_open: true
+    };
+
+    // المنيو: كل صنف مع صورة مطابقة لاسمه
+    const menuData = [
+      { name: "طاجن لحم بالبطاطس", category: "طواجن ورئيسي", price: 120, img: "tagen-lahm-batates.jpg", available: true },
+      { name: "طاجن مكرونة بالبشاميل", category: "طواجن ورئيسي", price: 90, img: "bechamel.jpg", available: true },
+      { name: "طاجن تورلي باللحمة", category: "طواجن ورئيسي", price: 110, img: "torly.jpg", available: true },
+      { name: "طاجن باميه باللحمة الضاني", category: "طواجن ورئيسي", price: 135, img: "bamia.jpg", available: true },
+      { name: "حواشي مصري بلدي", category: "طواجن ورئيسي", price: 65, img: "hawawshi.jpg", available: true },
+      { name: "كشري مصري ملك الخدمات", category: "طواجن ورئيسي", price: 55, img: "koshary.jpg", available: true }
     ];
 
-    let allItems = defaultMenu;
+    /* ------------------------------------------------------------
+       مصادر الصور (Wikimedia Commons) — كل صورة مطابقة لاسم الصنف
+       tagen-lahm-batates.jpg : Claypot beef stew with potatoes and mushrooms — Andrea Nguyen — CC BY 2.0
+       bechamel.jpg           : Macarona bechamel — Zebi2424 — CC0
+       torly.jpg              : Tajine marocain — Bawdeep2010 — CC BY-SA 4.0
+       bamia.jpg              : بامية مطبوخة — Anassjerjawi — CC BY-SA 4.0
+       hawawshi.jpg           : Egyptian meatloaf 1 — Mkevy — CC BY-SA 4.0
+       koshary.jpg            : Egyptian food Koshary — Dina Said — CC BY-SA 4.0
+       ------------------------------------------------------------ */
+
+    let allItems = menuData;
     let cart = {};
     let favorites = JSON.parse(localStorage.getItem('fav_items') || '[]');
     let currentSelectedCategory = "الكل";
     let currentViewStyle = "grid"; 
     let isStoreOpen = true;
-    let restaurantPhone = "201148041323";
+    let restaurantPhone = STORE_SETTINGS.whatsapp_phone;
     const deliveryCost = 20;
-
-    let supabaseClient = null;
 
     function hideLoader() {
       const loading = document.getElementById('loadingScreen');
@@ -414,23 +430,13 @@
       }
     }
 
-    window.addEventListener('DOMContentLoaded', async () => {
+    window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => {
         hideLoader();
         checkAuthStatus();
       }, 800);
 
-      try {
-        if (window.supabase) {
-          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-          await Promise.race([
-            Promise.all([fetchSettingsFromSupabase(), fetchMenuFromSupabase()]),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
-          ]);
-        }
-      } catch (e) {
-        console.log("استخدام البيانات المحلية البديلة بسبب بطء الاتصال");
-      }
+      applyStoreSettings();
 
       hideLoader();
       initTheme();
@@ -484,46 +490,22 @@
       }
     }
 
-    async function fetchSettingsFromSupabase() {
-      if (!supabaseClient) return;
-      try {
-        const { data } = await supabaseClient.from('settings').select('*').eq('id', 1).single();
-        if (data) {
-          if (data.store_name) {
-            document.getElementById('customerStoreName').innerText = data.store_name;
-            document.getElementById('loadingStoreName').innerText = data.store_name;
-            document.getElementById('authStoreName').innerText = "أهلاً بك في " + data.store_name;
-            document.getElementById('bannerStoreName').innerText = "أهلاً بك في " + data.store_name;
-            document.getElementById('pageTitle').innerText = data.store_name;
-          }
-          if (data.whatsapp_phone) {
-            restaurantPhone = data.whatsapp_phone;
-          }
-          if (data.is_open === false) {
-            isStoreOpen = false;
-            document.getElementById('storeClosedBanner').classList.remove('hidden');
-          } else {
-            isStoreOpen = true;
-            document.getElementById('storeClosedBanner').classList.add('hidden');
-          }
-        }
-      } catch (e) {}
-    }
-
-    async function fetchMenuFromSupabase() {
-      if (!supabaseClient) return;
-      try {
-        const { data } = await supabaseClient.from('menu').select('*');
-        if (data && data.length > 0) {
-          allItems = data.map((item, idx) => ({
-            ...item,
-            available: item.available !== false,
-            img: item.img || `https://picsum.photos/seed/food${idx}/300/200`
-          }));
-          renderMenuPages();
-        }
-      } catch (err) {
-        console.log("خطأ في جلب بيانات المنيو من سوبابيز");
+    function applyStoreSettings() {
+      const s = STORE_SETTINGS || {};
+      if (s.store_name) {
+        document.getElementById('customerStoreName').innerText = s.store_name;
+        document.getElementById('loadingStoreName').innerText = s.store_name;
+        document.getElementById('authStoreName').innerText = "أهلاً بك في " + s.store_name;
+        document.getElementById('bannerStoreName').innerText = "أهلاً بك في " + s.store_name;
+        document.getElementById('pageTitle').innerText = s.store_name;
+      }
+      if (s.whatsapp_phone) restaurantPhone = s.whatsapp_phone;
+      if (s.is_open === false) {
+        isStoreOpen = false;
+        document.getElementById('storeClosedBanner').classList.remove('hidden');
+      } else {
+        isStoreOpen = true;
+        document.getElementById('storeClosedBanner').classList.add('hidden');
       }
     }
 
@@ -637,7 +619,7 @@
 
     function createCardHTML(it, idx) {
       const isFav = favorites.includes(it.name);
-      const imgSrc = it.img || `https://picsum.photos/seed/food${idx}/300/200`;
+      const imgSrc = it.img || 'https://i.ibb.co/bjtKFtFx/IMG-20261022-WA7622.jpg';
       const isAvailable = it.available !== false;
 
       if (currentViewStyle === 'list') {
@@ -880,15 +862,6 @@
         items: itemsList,
         total: finalTotal
       };
-
-      if (supabaseClient) {
-        try {
-          const { error } = await supabaseClient.from('orders').insert([
-            { customer_name: name, phone: phone, address: address, items: itemsList, total: finalTotal, notes: notes }
-          ]);
-          if (error) console.log("خطأ في حفظ الطلب سحابياً: " + error.message);
-        } catch (e) {}
-      }
 
       const existingOrders = JSON.parse(localStorage.getItem('real_orders_history') || '[]');
       existingOrders.unshift(newOrder);
